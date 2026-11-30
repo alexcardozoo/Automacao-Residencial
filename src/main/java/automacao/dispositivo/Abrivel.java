@@ -1,12 +1,10 @@
 package automacao.dispositivo;
 
-public interface Abrivel {
+public interface Abrivel extends Controlavel {
 
     void abrir();
 
     void fechar();
 
     boolean isAberto();
-
-    String getIdentificacao();
 }

@@ -1,11 +1,13 @@
 package automacao.comando;
 
 import automacao.dispositivo.Abrivel;
+import automacao.mediator.Reversao;
 
 public class ComandoFechar implements Comando {
 
     private final Abrivel alvo;
     private boolean estavaAberto;
+    private Reversao reversao;
 
     public ComandoFechar(Abrivel alvo) {
         this.alvo = alvo;
@@ -14,13 +16,13 @@ public class ComandoFechar implements Comando {
     @Override
     public void executar() {
         estavaAberto = alvo.isAberto();
-        alvo.fechar();
+        reversao = alvo.registrarReacoes(alvo::fechar);
     }
 
     @Override
     public void desfazer() {
         if (estavaAberto) {
-            alvo.abrir();
+            reversao.desfazer(alvo::abrir);
         }
     }
 

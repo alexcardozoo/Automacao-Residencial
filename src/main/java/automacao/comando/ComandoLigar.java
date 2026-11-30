@@ -1,11 +1,13 @@
 package automacao.comando;
 
 import automacao.dispositivo.Ligavel;
+import automacao.mediator.Reversao;
 
 public class ComandoLigar implements Comando {
 
     private final Ligavel alvo;
     private boolean estavaLigado;
+    private Reversao reversao;
 
     public ComandoLigar(Ligavel alvo) {
         this.alvo = alvo;
@@ -14,13 +16,13 @@ public class ComandoLigar implements Comando {
     @Override
     public void executar() {
         estavaLigado = alvo.isLigado();
-        alvo.ligar();
+        reversao = alvo.registrarReacoes(alvo::ligar);
     }
 
     @Override
     public void desfazer() {
         if (!estavaLigado) {
-            alvo.desligar();
+            reversao.desfazer(alvo::desligar);
         }
     }
 

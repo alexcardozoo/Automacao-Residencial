@@ -94,9 +94,9 @@ Diagnóstico da casa
 
 > desfazer
 [Controle] desfazendo: abrir Portão (garagem)
-[Portão (garagem)] fechado
-[Central] portão da garagem fechado: apagando luzes do local
 [Lâmpada (garagem)] desligada
+[Câmera (garagem)] desativada
+[Portão (garagem)] fechado
 ```
 
 ---
@@ -108,8 +108,8 @@ src/main/java/automacao/
 ├── Main.java                    monta a casa e abre o console
 ├── ConsoleAutomacao.java        laço de leitura do terminal
 ├── dispositivo/                 Dispositivo, Lampada, ArCondicionado, Portao, Camera, Persiana
-│                                interfaces de capacidade: Ligavel, Abrivel, Ativavel
-├── mediator/                    MediadorAutomacao, CentralAutomacao, Evento
+│                                interfaces de capacidade: Controlavel, Ligavel, Abrivel, Ativavel
+├── mediator/                    MediadorAutomacao, CentralAutomacao, Evento, Reversao
 ├── comando/                     Comando, ComandoLigar/Desligar, ComandoAbrir/Fechar,
 │                                ComandoAtivar/Desativar, MacroComando, ControleRemoto
 ├── rotina/                      RotinaAutomatica, RotinaNoturna, RotinaSaidaCasa,
@@ -178,7 +178,7 @@ Cada regra nova cria mais um acoplamento. Com N dispositivos, as ligações cres
 **Por que o Mediator.** O padrão concentra a comunicação num objeto central. Os dispositivos só avisam "aconteceu X comigo"; quem decide quem reage é o mediador.
 
 **Como foi aplicado.**
-- `MediadorAutomacao`: interface com `registrar(dispositivo)` e `notificar(origem, evento)`.
+- `MediadorAutomacao`: interface com `registrar(dispositivo)`, `notificar(origem, evento)` e `registrarReacoes(acao)`.
 - `CentralAutomacao`: mediador concreto. Guarda todos os dispositivos e todas as regras de colaboração.
 - `Dispositivo`: só conhece o mediador e chama `notificar(Evento.ABERTO)`, `notificar(Evento.LIGADO)` etc. quando o estado realmente muda.
 
@@ -191,6 +191,8 @@ Regras implementadas na central:
 | Câmera detecta movimento | Acende as luzes do mesmo cômodo |
 | Ar-condicionado liga com algum portão aberto | Exibe um aviso |
 
+As reações da central também são comandos. `registrarReacoes(acao)` executa uma ação, anota o que a central acionou por causa dela e devolve uma `Reversao`. Ao desfazer, a central reverte essas reações na ordem inversa, depois a ação original, sem disparar reações novas.
+
 **Melhoria.** `Portao`, `Camera` e `Lampada` não se conhecem. As regras ficam num lugar só, e uma regra nova é um método novo na central, sem mudar nenhum dispositivo.
 
 ```mermaid
@@ -199,6 +201,11 @@ classDiagram
         <<interface>>
         +registrar(Dispositivo)
         +notificar(Dispositivo, Evento)
+        +registrarReacoes(Runnable) Reversao
+    }
+    class Reversao {
+        <<interface>>
+        +desfazer(Runnable)
     }
     class CentralAutomacao {
         -dispositivos List~Dispositivo~
@@ -222,6 +229,7 @@ classDiagram
         MOVIMENTO_DETECTADO
     }
     MediadorAutomacao <|.. CentralAutomacao
+    MediadorAutomacao ..> Reversao : devolve
     Dispositivo --> MediadorAutomacao : avisa eventos
     CentralAutomacao o-- Dispositivo : coordena
     Dispositivo <|-- Lampada
@@ -252,8 +260,8 @@ Além disso, a ação não fica registrada em lugar nenhum, então **não há co
 
 **Como foi aplicado.**
 - `Comando`: interface com `executar()`, `desfazer()` e `getDescricao()`.
-- Comandos concretos: `ComandoLigar`, `ComandoDesligar`, `ComandoAbrir`, `ComandoFechar`, `ComandoAtivar`, `ComandoDesativar`. Cada um guarda o estado anterior para desfazer só o que realmente mudou.
-- Os comandos dependem das interfaces `Ligavel`, `Abrivel` e `Ativavel`, não das classes concretas. `ComandoLigar` funciona com lâmpada, ar-condicionado e qualquer dispositivo ligável futuro.
+- Comandos concretos: `ComandoLigar`, `ComandoDesligar`, `ComandoAbrir`, `ComandoFechar`, `ComandoAtivar`, `ComandoDesativar`. Cada um guarda o estado anterior para desfazer só o que realmente mudou, e a `Reversao` das reações que a ação provocou no Mediator.
+- Os comandos dependem das interfaces `Ligavel`, `Abrivel` e `Ativavel` (todas estendem `Controlavel`), não das classes concretas. `ComandoLigar` funciona com lâmpada, ar-condicionado e qualquer dispositivo ligável futuro.
 - `ControleRemoto`: invoker. Executa qualquer comando e guarda uma pilha de histórico para `desfazerUltimo()`.
 
 **Melhoria.** Console, rotinas e interpretador falam todos a mesma "língua" (`Comando`). Desfazer passou a ser possível. Macros e rotinas viraram simples composições de comandos.
@@ -350,7 +358,7 @@ O roteiro fica duplicado, uma rotina pode esquecer um passo, e mudar a ordem exi
 - Os passos não acionam nada direto: chamam `adicionar(comando)`. No fim, a rotina executa tudo como um `MacroComando`, por isso a rotina inteira pode ser desfeita.
 - `RotinaNoturna`: apaga as luzes, desliga os ares fora do quarto, fecha os portões, ativa as câmeras e liga o ar do quarto.
 - `RotinaSaidaCasa`: desliga luzes e ares, fecha os portões e ativa as câmeras. Sobrescreve o hook `podeExecutar()` para **cancelar** a rotina se não houver câmera na casa.
-- `ComandoExecutarRotina`: adapta a rotina para `Comando`, então o `ControleRemoto` executa e desfaz rotinas como qualquer ação.
+- `ComandoExecutarRotina`: adapta a rotina para `Comando`, então o `ControleRemoto` executa e desfaz rotinas como qualquer ação. `executar()` da rotina devolve a macro daquela execução, e cada `ComandoExecutarRotina` guarda a sua, então repetir uma rotina não sobrescreve o desfazer da anterior.
 
 **Melhoria.** O roteiro existe uma vez só e não pode ser quebrado pelas subclasses (`final`). Uma rotina nova (por exemplo, `RotinaFerias`) implementa só dois métodos.
 
@@ -360,8 +368,8 @@ classDiagram
         <<abstract>>
         -nome String
         #central CentralAutomacao
-        +executar()
-        +desfazer()
+        +executar() Optional~Comando~
+        +desfazer(Comando)
         #podeExecutar() boolean
         #prepararAmbiente()*
         #acionarDispositivos()*
@@ -381,6 +389,7 @@ classDiagram
     }
     class ComandoExecutarRotina {
         -rotina RotinaAutomatica
+        -execucao Optional~Comando~
         +executar()
         +desfazer()
     }
@@ -391,7 +400,7 @@ classDiagram
     Comando <|.. ComandoExecutarRotina
 ```
 
-*`executar()` e `desfazer()` são `final`. Métodos com `*` são abstratos.*
+*`executar()` e `desfazer(Comando)` são `final`. Métodos com `*` são abstratos.*
 
 ---
 
@@ -588,24 +597,4 @@ Nenhuma outra classe foi alterada, e a persiana já funciona com todos os padrõ
 - **Visitor:** aparece no inventário e no diagnóstico pelo `visitar(Dispositivo)` genérico, sem alterar nenhum visitor.
 - **Mediator:** avisa a central ao abrir e fechar. Uma regra nova para a persiana seria um método novo só na `CentralAutomacao`.
 - **Template Method:** uma rotina pode passar a usar persianas sobrescrevendo apenas os passos dela.
-
-O commit dessa mudança está na branch `feature/novo-dispositivo`.
-
----
-
-## Histórico de desenvolvimento
-
-O projeto foi construído em etapas, cada uma numa branch própria e integrada à `main` por pull request:
-
-| Etapa | Branch | Conteúdo |
-|---|---|---|
-| 1 | `feature/dispositivos-base` | Dispositivos e interfaces de capacidade |
-| 2 | `feature/mediator` | Mediator com `CentralAutomacao` |
-| 3 | `feature/command` | Comandos e `ControleRemoto` com histórico |
-| 4 | `feature/macro-comando` | `MacroComando` com desfazer (desafio adicional) |
-| 5 | `feature/rotinas` | Rotinas com Template Method |
-| 6 | `feature/visitor` | Visitors de diagnóstico e inventário |
-| 7 | `feature/interpreter` | Interpretador de comandos textuais |
-| 8 | `feature/console` | Console interativo |
-| 9 | `feature/novo-dispositivo` | Mudança de requisito: Persiana |
-| 10 | `feature/readme-uml` | Documentação e diagramas UML |
+|

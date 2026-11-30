@@ -2,9 +2,12 @@ package automacao.rotina;
 
 import automacao.comando.Comando;
 
+import java.util.Optional;
+
 public class ComandoExecutarRotina implements Comando {
 
     private final RotinaAutomatica rotina;
+    private Optional<Comando> execucao = Optional.empty();
 
     public ComandoExecutarRotina(RotinaAutomatica rotina) {
         this.rotina = rotina;
@@ -12,12 +15,13 @@ public class ComandoExecutarRotina implements Comando {
 
     @Override
     public void executar() {
-        rotina.executar();
+        execucao = rotina.executar();
     }
 
     @Override
     public void desfazer() {
-        rotina.desfazer();
+        execucao.ifPresentOrElse(rotina::desfazer, () -> rotina.log("nada para desfazer"));
+        execucao = Optional.empty();
     }
 
     @Override

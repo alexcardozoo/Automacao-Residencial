@@ -6,49 +6,46 @@ import automacao.mediator.CentralAutomacao;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public abstract class RotinaAutomatica {
 
     private final String nome;
     protected final CentralAutomacao central;
     private final List<Comando> comandosPlanejados = new ArrayList<>();
-    private MacroComando ultimaExecucao;
 
     protected RotinaAutomatica(String nome, CentralAutomacao central) {
         this.nome = nome;
         this.central = central;
     }
 
-    public final void executar() {
+    public final Optional<Comando> executar() {
         log("iniciando");
         if (!podeExecutar()) {
             log("cancelada");
-            return;
+            return Optional.empty();
         }
 
         comandosPlanejados.clear();
         prepararAmbiente();
         acionarDispositivos();
 
+        Optional<Comando> execucao = Optional.empty();
         if (comandosPlanejados.isEmpty()) {
             log("nenhum dispositivo para acionar");
-            ultimaExecucao = null;
         } else {
-            ultimaExecucao = new MacroComando(nome, comandosPlanejados);
-            ultimaExecucao.executar();
+            Comando macro = new MacroComando(nome, comandosPlanejados);
+            macro.executar();
+            execucao = Optional.of(macro);
         }
 
         finalizar();
+        return execucao;
     }
 
-    public final void desfazer() {
-        if (ultimaExecucao == null) {
-            log("nada para desfazer");
-            return;
-        }
+    public final void desfazer(Comando execucao) {
         log("desfazendo");
-        ultimaExecucao.desfazer();
-        ultimaExecucao = null;
+        execucao.desfazer();
     }
 
     protected boolean podeExecutar() {

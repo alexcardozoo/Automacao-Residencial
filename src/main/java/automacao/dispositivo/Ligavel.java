@@ -1,12 +1,10 @@
 package automacao.dispositivo;
 
-public interface Ligavel {
+public interface Ligavel extends Controlavel {
 
     void ligar();
 
     void desligar();
 
     boolean isLigado();
-
-    String getIdentificacao();
 }

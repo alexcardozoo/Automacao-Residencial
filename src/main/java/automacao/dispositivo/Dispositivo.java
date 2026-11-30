@@ -2,6 +2,7 @@ package automacao.dispositivo;
 
 import automacao.mediator.Evento;
 import automacao.mediator.MediadorAutomacao;
+import automacao.mediator.Reversao;
 import automacao.visitor.DispositivoVisitor;
 
 public abstract class Dispositivo {
@@ -28,6 +29,14 @@ public abstract class Dispositivo {
         if (mediador != null) {
             mediador.notificar(this, evento);
         }
+    }
+
+    public Reversao registrarReacoes(Runnable acao) {
+        if (mediador == null) {
+            acao.run();
+            return Runnable::run;
+        }
+        return mediador.registrarReacoes(acao);
     }
 
     public void aceitar(DispositivoVisitor visitor) {

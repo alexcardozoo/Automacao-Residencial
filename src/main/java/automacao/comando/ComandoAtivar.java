@@ -1,11 +1,13 @@
 package automacao.comando;
 
 import automacao.dispositivo.Ativavel;
+import automacao.mediator.Reversao;
 
 public class ComandoAtivar implements Comando {
 
     private final Ativavel alvo;
     private boolean estavaAtivo;
+    private Reversao reversao;
 
     public ComandoAtivar(Ativavel alvo) {
         this.alvo = alvo;
@@ -14,13 +16,13 @@ public class ComandoAtivar implements Comando {
     @Override
     public void executar() {
         estavaAtivo = alvo.isAtivo();
-        alvo.ativar();
+        reversao = alvo.registrarReacoes(alvo::ativar);
     }
 
     @Override
     public void desfazer() {
         if (!estavaAtivo) {
-            alvo.desativar();
+            reversao.desfazer(alvo::desativar);
         }
     }
 
